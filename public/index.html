@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Instant Invoice - Optivida Integrated Services</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://qa.interswitchng.com/collections/public/javascripts/inline-checkout.js"></script>
+  </head>
+  <body class="min-h-screen bg-slate-100 text-slate-900">
+    <main class="mx-auto max-w-3xl px-4 py-10">
+      <section class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+        <header class="border-b border-slate-200 px-6 py-5">
+          <h1 class="text-2xl font-semibold">Optivida Integrated Services</h1>
+          <p class="mt-1 text-sm text-slate-500">Instant Invoice Payment</p>
+        </header>
+
+        <div class="px-6 py-6">
+          <div class="mb-6 grid gap-4 sm:grid-cols-2">
+            <div>
+              <p class="text-xs uppercase tracking-wide text-slate-500">Invoice No.</p>
+              <p class="mt-1 font-medium">INV-2026-0001</p>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wide text-slate-500">Date</p>
+              <p class="mt-1 font-medium" id="invoice-date"></p>
+            </div>
+          </div>
+
+          <div class="overflow-hidden rounded-lg border border-slate-200">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="px-4 py-3 font-medium">Description</th>
+                  <th class="px-4 py-3 text-right font-medium">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-t border-slate-200">
+                  <td class="px-4 py-3">Consultation Fee</td>
+                  <td class="px-4 py-3 text-right">₦5,000</td>
+                </tr>
+              </tbody>
+              <tfoot class="border-t border-slate-200 bg-slate-50">
+                <tr>
+                  <td class="px-4 py-3 font-semibold">Total</td>
+                  <td class="px-4 py-3 text-right font-semibold">₦5,000</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div class="mt-6 flex items-center justify-between">
+            <p class="text-sm text-slate-500">Secure checkout powered by Interswitch WebPay</p>
+            <button
+              id="pay-now-btn"
+              class="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            >
+              Pay Now
+            </button>
+          </div>
+
+          <p id="status" class="mt-4 text-sm text-slate-600"></p>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const statusText = document.getElementById('status');
+      const payButton = document.getElementById('pay-now-btn');
+      const invoiceDate = document.getElementById('invoice-date');
+
+      invoiceDate.textContent = new Date().toLocaleDateString('en-NG', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+
+      const setStatus = (message, isError = false) => {
+        statusText.textContent = message;
+        statusText.className = `mt-4 text-sm ${isError ? 'text-red-600' : 'text-slate-600'}`;
+      };
+
+      async function initializePayment() {
+        const response = await fetch('/initialize-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+
+        const body = await response.json();
+
+        if (!response.ok || !body.ok) {
+          throw new Error(body.message || 'Unable to initialize payment');
+        }
+
+        return body.data;
+      }
+
+      function openWebPayModal(data) {
+        const payload = {
+          merchant_code: data.product_id,
+          pay_item_id: data.pay_item_id,
+          txn_ref: data.transaction_id,
+          amount: data.amount,
+          currency: data.currency,
+          site_redirect_url: data.redirect_url,
+          hash: data.hash,
+          cust_id: 'OPTIVIDA-CLIENT-001',
+          cust_name: 'Consulting Client',
+          cust_email: 'client@example.com',
+          onComplete: function (response) {
+            const txRef = response?.txnref || response?.transactionReference || data.transaction_id;
+            window.location.href = `/callback?txnref=${encodeURIComponent(txRef)}&amount=${encodeURIComponent(data.amount)}`;
+          }
+        };
+
+        if (typeof window.webpayCheckout === 'function') {
+          window.webpayCheckout(payload);
+          return;
+        }
+
+        throw new Error('Interswitch inline checkout library did not load.');
+      }
+
+      payButton.addEventListener('click', async () => {
+        payButton.disabled = true;
+        payButton.classList.add('opacity-60', 'cursor-not-allowed');
+        setStatus('Initializing secure payment...');
+
+        try {
+          const data = await initializePayment();
+          setStatus('Opening secure WebPay checkout...');
+          openWebPayModal(data);
+        } catch (error) {
+          setStatus(error.message || 'Payment initialization failed.', true);
+          payButton.disabled = false;
+          payButton.classList.remove('opacity-60', 'cursor-not-allowed');
+        }
+      });
+    </script>
+  </body>
+</html>

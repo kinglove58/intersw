@@ -1,0 +1,24 @@
+{
+  "name": "instant-invoice-webpay-demo",
+  "version": "1.0.0",
+  "description": "Secure Instant Invoice demo with Interswitch WebPay",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "keywords": [
+    "interswitch",
+    "webpay",
+    "invoice",
+    "express"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.8.4",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "uuid": "^11.1.0"
+  }
+}
